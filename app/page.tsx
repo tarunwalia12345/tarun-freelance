@@ -9,7 +9,7 @@ const projects = [
 ];
 
 export default function Home() {
-  const configured = Boolean(process.env.INQUIRY_API_URL && process.env.INQUIRY_API_TOKEN);
+  const configured = Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
   return <>
     <a className="skip" href="#main">Skip to content</a>
     <header><div className="wrap bar"><a className="brand" href="#home"><span>TW</span> Tarun Walia</a><nav aria-label="Main navigation"><a href="#work">Work</a><a href="#services">Services</a><a href="#about">About</a></nav><a className="button outline" href="#contact">Start a project</a></div></header>
