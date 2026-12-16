@@ -5,9 +5,21 @@ import { budgets as portfolioBudgets } from "@/lib/portfolio";
 const budgets = new Set<string>(portfolioBudgets);
 
 export async function POST(request: Request) {
-  const { SUPABASE_URL, SUPABASE_SECRET_KEY, RESEND_API_KEY } = process.env;
+  const { RESEND_API_KEY } = process.env;
+  const supabaseUrl = process.env.SUPABASE_URL?.trim();
+  const supabaseKey = process.env.SUPABASE_SECRET_KEY?.trim();
   const fromEmail = process.env.INQUIRY_FROM_EMAIL || process.env.BOOKING_FROM_EMAIL;
-  if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !RESEND_API_KEY || !fromEmail) {
+  if (!supabaseUrl || !supabaseKey || !RESEND_API_KEY || !fromEmail) {
+    return Response.json({ message: "Online enquiries are currently unavailable." }, { status: 503 });
+  }
+
+  let endpoint: URL;
+  try {
+    const base = new URL(supabaseUrl);
+    if (base.protocol !== "https:" || base.username || base.password) throw new Error("Invalid Supabase URL");
+    endpoint = new URL("/rest/v1/inquiries", base);
+  } catch {
+    console.error("Portfolio enquiry storage configuration is invalid");
     return Response.json({ message: "Online enquiries are currently unavailable." }, { status: 503 });
   }
 
@@ -53,22 +65,29 @@ export async function POST(request: Request) {
   // The write-only request does not return visitor details to the browser.
   const id = crypto.randomUUID();
   try {
-    const response = await fetch(new URL("/rest/v1/inquiries", SUPABASE_URL), {
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: {
-        apikey: SUPABASE_SECRET_KEY,
+        apikey: supabaseKey,
         "Content-Type": "application/json",
         Prefer: "return=minimal",
       },
       body: JSON.stringify({ id, ...inquiry }),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(12000),
     });
     if (!response.ok) {
       console.error("Could not save portfolio enquiry", { status: response.status });
       return Response.json({ message: "Unable to save your enquiry. Please try again." }, { status: 503 });
     }
-  } catch {
-    return Response.json({ message: "Unable to confirm receipt. Please try again." }, { status: 503 });
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+    console.error("Portfolio enquiry storage request did not complete", {
+      id,
+      errorType: error instanceof Error ? error.name : "UnknownError",
+      code: typeof code === "string" && /^[A-Z0-9_]{1,40}$/.test(code) ? code : undefined,
+    });
+    return Response.json({ message: "Unable to confirm receipt. Please email me with reference " + id + " so I can check before you retry." }, { status: 503 });
   }
 
   try {
