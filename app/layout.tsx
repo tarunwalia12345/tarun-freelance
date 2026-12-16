@@ -1,11 +1,20 @@
 import type { Metadata } from "next";
-import "./styles.css";
+import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Tarun Walia | Freelance Web Developer",
-  description: "Freelance website development for independent businesses. Explore four live demos and tell Tarun about your project.",
+  metadataBase: new URL("https://tarun-freelance.vercel.app"),
+  title: { default: "Tarun Walia | Websites for Local Businesses", template: "%s | Tarun Walia" },
+  description: "Independent website development for local businesses. Explore website concepts and plan a site with Tarun Walia.",
+  robots: { index: false, follow: false },
+  openGraph: {
+    type: "website",
+    title: "Tarun Walia | Websites for Local Businesses",
+    description: "Small-business websites, redesigns, and useful integrations by an independent developer.",
+    images: ["/portfolio/harbor-and-pine-laptop.png"],
+  },
+  icons: { icon: "/favicon.svg" },
 };
 
-export default function Layout({children}: {children: React.ReactNode}) {
-  return <html lang="en"><body>{children}</body></html>;
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="en"><body><a className="skip" href="#main">Skip to content</a>{children}</body></html>;
 }

@@ -1,8 +1,12 @@
-const budgets = new Set(["", "Under $500", "$500–$1,499", "$1,500–$2,999", "$3,000+", "Still deciding"]);
+import { CONTACT_EMAIL } from "../../contact";
+
+import { budgets as portfolioBudgets } from "@/lib/portfolio";
+
+const budgets = new Set<string>(portfolioBudgets);
 
 export async function POST(request: Request) {
-  const { SUPABASE_URL, SUPABASE_SECRET_KEY } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_SECRET_KEY) {
+  const { SUPABASE_URL, SUPABASE_SECRET_KEY, RESEND_API_KEY, INQUIRY_FROM_EMAIL } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !RESEND_API_KEY || !INQUIRY_FROM_EMAIL) {
     return Response.json({ message: "Online enquiries are currently unavailable." }, { status: 503 });
   }
 
@@ -28,6 +32,8 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ message: "The enquiry could not be read." }, { status: 400 });
   }
+
+  if (fields.website !== undefined && fields.website !== "") return Response.json({ ok: true, reference: crypto.randomUUID() }, { status: 201 });
 
   const field = (key: string) => typeof fields[key] === "string" ? fields[key].trim() : "";
   const inquiry = {
@@ -64,27 +70,25 @@ export async function POST(request: Request) {
     return Response.json({ message: "Unable to confirm receipt. Please try again." }, { status: 503 });
   }
 
-  const { RESEND_API_KEY, INQUIRY_FROM_EMAIL, INQUIRY_TO_EMAIL } = process.env;
-  if (RESEND_API_KEY && INQUIRY_FROM_EMAIL && INQUIRY_TO_EMAIL) {
-    try {
-      const notification = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": `portfolio-enquiry/${id}`,
-        },
-        body: JSON.stringify({
-          from: INQUIRY_FROM_EMAIL, to: [INQUIRY_TO_EMAIL], reply_to: inquiry.email,
-          subject: "New portfolio enquiry",
-          text: `Name: ${inquiry.name}\nEmail: ${inquiry.email}\nBusiness: ${inquiry.business}\nBudget: ${inquiry.budget}\n\n${inquiry.message}`,
-        }),
-        signal: AbortSignal.timeout(3000),
-      });
-      if (!notification.ok) console.error("Resend notification failed", { id, status: notification.status });
-    } catch {
-      console.error("Resend delivery could not be confirmed", { id });
-    }
+  try {
+    const notification = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `portfolio-enquiry/${id}`,
+      },
+      body: JSON.stringify({
+        from: INQUIRY_FROM_EMAIL, to: [CONTACT_EMAIL], reply_to: inquiry.email,
+        subject: "New portfolio enquiry",
+        text: `Name: ${inquiry.name}\nEmail: ${inquiry.email}\nBusiness: ${inquiry.business}\nBudget: ${inquiry.budget}\n\n${inquiry.message}`,
+      }),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (notification.ok) return Response.json({ ok: true, reference: id }, { status: 201 });
+    console.error("Resend notification failed", { id, status: notification.status });
+  } catch {
+    console.error("Resend delivery could not be confirmed", { id });
   }
-  return Response.json({ ok: true }, { status: 201 });
+  return Response.json({ message: "Your enquiry was saved, but I could not confirm email delivery. Please email me directly so I can follow up." }, { status: 502 });
 }
