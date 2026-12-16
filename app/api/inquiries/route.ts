@@ -5,8 +5,9 @@ import { budgets as portfolioBudgets } from "@/lib/portfolio";
 const budgets = new Set<string>(portfolioBudgets);
 
 export async function POST(request: Request) {
-  const { SUPABASE_URL, SUPABASE_SECRET_KEY, RESEND_API_KEY, INQUIRY_FROM_EMAIL } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !RESEND_API_KEY || !INQUIRY_FROM_EMAIL) {
+  const { SUPABASE_URL, SUPABASE_SECRET_KEY, RESEND_API_KEY } = process.env;
+  const fromEmail = process.env.INQUIRY_FROM_EMAIL || process.env.BOOKING_FROM_EMAIL;
+  if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !RESEND_API_KEY || !fromEmail) {
     return Response.json({ message: "Online enquiries are currently unavailable." }, { status: 503 });
   }
 
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
         "Idempotency-Key": `portfolio-enquiry/${id}`,
       },
       body: JSON.stringify({
-        from: INQUIRY_FROM_EMAIL, to: [CONTACT_EMAIL], reply_to: inquiry.email,
+        from: fromEmail, to: [CONTACT_EMAIL], reply_to: inquiry.email,
         subject: "New portfolio enquiry",
         text: `Name: ${inquiry.name}\nEmail: ${inquiry.email}\nBusiness: ${inquiry.business}\nBudget: ${inquiry.budget}\n\n${inquiry.message}`,
       }),
